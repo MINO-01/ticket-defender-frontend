@@ -18,6 +18,7 @@ const scopeDraftSchema = z.object({
   selectedPerformanceMap: z.record(z.string().uuid(), z.array(uuid).max(10_000)),
   periodStart: z.string().min(1).max(32),
   periodEnd: z.string().min(1).max(32),
+  scoreVersion: z.enum(['score-v2-exp2-multi-performance-recurrence', 'score-v3-exp3-continuity']).optional(),
 }).strict()
 
 const snapshotSchema = z.object({

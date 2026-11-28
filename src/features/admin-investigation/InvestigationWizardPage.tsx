@@ -14,7 +14,7 @@ import { useAdminQuery } from '../admin-auth/useAdminQuery'
 import { adminEventPageSchema, adminEventsPath } from '../admin-events/adminEventsApi'
 import { jobSchema, uploadSessionSchema, completeUploadPath, candidatesPath, candidatePreviewSchema, ledgerImportPath, publishPath, publicationSchema, uploadSessionPath, inspectSupplierCsv } from '../admin-ledger-imports/ledgerImportApi'
 import type { LedgerImportJob, SupplierCsvMetadata } from '../admin-ledger-imports/ledgerImportApi'
-import { multiEventAcceptedSchema, multiEventAvailablePerformancesPath, multiEventCandidateFamiliesPath, multiEventCandidateFamilyPageSchema, multiEventRunPath, multiEventRunSchema } from '../admin-multi-event/multiEventInvestigationApi'
+import { exp3ScoreVersion, multiEventAcceptedSchema, multiEventAvailableModelsPath, multiEventAvailablePerformancesPath, multiEventCandidateFamiliesPath, multiEventCandidateFamilyPageSchema, multiEventModelOptionsSchema, multiEventRunPath, multiEventRunSchema, multiPerformanceScoreVersion } from '../admin-multi-event/multiEventInvestigationApi'
 import type { MultiEventCandidate, MultiEventCandidateFamily, MultiEventRun } from '../admin-multi-event/multiEventInvestigationApi'
 import { AdminPagePlaceholder } from '../../pages/admin/AdminPagePlaceholder'
 import { CreateCasePanel } from '../admin-cases/CreateCasePanel'
@@ -378,6 +378,7 @@ function AnalysisScopeStep({ publishedScopes, initialDraft, onDraftChange, onRun
   const [availableCounts, setAvailableCounts] = useState<Record<string, number>>({})
   const [periodStart, setPeriodStart] = useState(() => initialDraft?.periodStart ?? localInputDate(daysAgo(30)))
   const [periodEnd, setPeriodEnd] = useState(() => initialDraft?.periodEnd ?? localInputDate(new Date()))
+  const [scoreVersion, setScoreVersion] = useState(() => initialDraft?.scoreVersion ?? multiPerformanceScoreVersion)
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [pending, setPending] = useState<{ key: string; body: unknown; eventId: string } | null>(null)
@@ -386,11 +387,15 @@ function AnalysisScopeStep({ publishedScopes, initialDraft, onDraftChange, onRun
   const selectedEvents = selectedEventsOverride ?? defaultEvents
   const selectedPerformanceMap = selectedPerformanceMapOverride ?? defaultPerformanceMap
   const selected = useMemo(() => new Set(selectedEvents), [selectedEvents])
+  const modelOptions = useAdminQuery(selectedEvents[0] ? multiEventAvailableModelsPath(selectedEvents[0]) : null, multiEventModelOptionsSchema)
+  const exp3Option = modelOptions.result?.kind === 'success'
+    ? modelOptions.result.data.find((option) => option.scoreVersion === exp3ScoreVersion) ?? null : null
+  const exp3Enabled = exp3Option?.enabled === true
   const performanceCount = selectedEvents.reduce((total, eventId) => total + ((selectedPerformanceMap[eventId] ?? []).length || availableCounts[eventId] || 0), 0)
 
   useEffect(() => {
-    onDraftChange({ eventPage, selectedEvents, selectedPerformanceMap, periodStart, periodEnd })
-  }, [eventPage, onDraftChange, periodEnd, periodStart, selectedEvents, selectedPerformanceMap])
+    onDraftChange({ eventPage, selectedEvents, selectedPerformanceMap, periodStart, periodEnd, scoreVersion })
+  }, [eventPage, onDraftChange, periodEnd, periodStart, scoreVersion, selectedEvents, selectedPerformanceMap])
 
   const toggleEvent = (eventId: string) => {
     const next = selectedEvents.includes(eventId) ? selectedEvents.filter((value) => value !== eventId) : [...selectedEvents, eventId]
@@ -416,6 +421,7 @@ function AnalysisScopeStep({ publishedScopes, initialDraft, onDraftChange, onRun
 
   const submit = () => {
     if (pending !== null) { void send(pending); return }
+    if (scoreVersion === exp3ScoreVersion && !exp3Enabled) { setNotice('exp3 입력과 기능 사용 가능 여부를 확인할 수 없어 실행하지 않았습니다.'); return }
     if (selectedEvents.length === 0 || performanceCount < 2) { setNotice('서버가 확인한 공개 원장 회차를 두 개 이상 선택해 주세요.'); return }
     const start = new Date(periodStart)
     const end = new Date(periodEnd)
@@ -426,6 +432,7 @@ function AnalysisScopeStep({ publishedScopes, initialDraft, onDraftChange, onRun
       eventIds: selectedEvents,
       performanceSelections: selectedEvents.map((eventId) => ({ eventId, performanceIds: selectedPerformanceMap[eventId] ?? [] })),
       analysisStartAt: start.toISOString(), analysisEndAt: end.toISOString(),
+      scoreVersion,
     } }
     void send(request)
   }
@@ -448,10 +455,23 @@ function AnalysisScopeStep({ publishedScopes, initialDraft, onDraftChange, onRun
               onChange={(values) => setSelectedPerformanceMapOverride((current) => ({ ...(current ?? defaultPerformanceMap), [eventId]: values }))}
               onAvailable={(count) => setAvailableCounts((current) => current[eventId] === count ? current : { ...current, [eventId]: count })} />)}
             <div className={styles.inlineFields}>
+              <label>분석 모델 <select value={scoreVersion} disabled={pending !== null || submitting} onChange={(event) => setScoreVersion(event.target.value === exp3ScoreVersion ? exp3ScoreVersion : multiPerformanceScoreVersion)}>
+                <option value={multiPerformanceScoreVersion}>exp2 다회차 기준 모델</option>
+                <option value={exp3ScoreVersion} disabled={!exp3Enabled}>exp3 재예매 및 자원 연속성 모델{exp3Enabled ? '' : ' (사용 불가)'}</option>
+              </select></label>
+            </div>
+            {!exp3Enabled && <p className={styles.notice} role="status">{modelOptions.result === null
+              ? 'exp3 기능 사용 가능 여부를 확인하는 중입니다.'
+              : modelOptions.result.kind === 'success' && exp3Option?.disabledReason === 'EXP3_INPUT_CONTRACT_DISABLED'
+                ? 'exp3 예약 및 수량 입력 계약이 비활성화되어 있습니다.'
+                : modelOptions.result.kind === 'success' && exp3Option?.disabledReason === 'MULTI_EVENT_DISABLED'
+                  ? '다회차 분석 기능이 비활성화되어 있습니다.'
+                  : 'exp3 기능 설정이 비활성화되어 있습니다.'}</p>}
+            <div className={styles.inlineFields}>
               <label>분석 시작 <input type="datetime-local" value={periodStart} max={periodEnd} disabled={pending !== null || submitting} onChange={(event) => setPeriodStart(event.target.value)} /></label>
               <label>분석 종료 <input type="datetime-local" value={periodEnd} max={localInputDate(new Date())} disabled={pending !== null || submitting} onChange={(event) => setPeriodEnd(event.target.value)} /></label>
             </div>
-            <Button loading={submitting} disabled={selectedEvents.length === 0 || performanceCount < 2} onClick={submit}>{pending === null ? '조사 분석 실행' : '같은 요청 결과 다시 확인'}</Button>
+            <Button loading={submitting} disabled={selectedEvents.length === 0 || performanceCount < 2 || (scoreVersion === exp3ScoreVersion && !exp3Enabled)} onClick={submit}>{pending === null ? '조사 분석 실행' : '같은 요청 결과 다시 확인'}</Button>
             {notice && <p className={styles.notice} role="status">{notice}</p>}
           </>}
   </Card>
@@ -497,13 +517,14 @@ function CandidateFamiliesStep({ runContext, initialPage, onSelect }: { runConte
   const data = familyQuery.result.data
   return <Card className={trackStyles.panel} aria-label="후보 가족 검토">
     <div className={trackStyles.sectionHeading}><h2>의심 묶음</h2><Button size="small" variant="secondary" onClick={familyQuery.retry}>후보 새로 고침</Button></div>
+    <p>분석 모델: {modelLabel(runQuery.result.data.scoreVersion)}</p>
     <p className={trackStyles.muted}>점수는 조사 우선순위이며 부정 거래 확률이 아닙니다. 가족 점수는 구성 후보 중 가장 높은 우선순위입니다.</p>
     {data.items.length === 0 ? <EmptyState title="완료된 분석에 표시할 의심 묶음이 없습니다" description={data.hasNext ? '다음 페이지에 더 있을 수 있습니다.' : '완료된 수집에서 저장된 후보 가족이 0개입니다.'} />
       : <div className={styles.familyList}>{data.items.map((family) => <article key={family.familyId} className={styles.familyCard}>
         <header><div><h3>의심 묶음</h3><p>조사 우선순위 {family.familyScore.toFixed(3)} / 후보 {family.candidates.length}개</p></div></header>
         {family.candidates.map((candidate) => <section key={candidate.candidateId} className={styles.candidateCard}>
           <div><strong>{candidate.priorityBand} 조사 후보</strong><span> 점수 {candidate.investigationScore.toFixed(3)} / 계정 {candidate.distinctAccountCount}개 / 회차 {candidate.distinctPerformanceCount}개</span></div>
-          <ReasonList reasons={candidate.reasons ?? []} />
+          <ReasonList reasons={candidate.reasons ?? []} availableSignals={parseSignalList(candidate.availableSignals)} unavailableSignals={parseSignalList(candidate.unavailableSignals)} />
           <Button size="small" variant="secondary" onClick={() => { if (run !== null) onSelect({ eventId: runContext.eventId, runId: runContext.runId, familyPage: data.page, run, family, candidate }) }}>이 후보 검토</Button>
         </section>)}
       </article>)}</div>}
@@ -628,7 +649,7 @@ function TargetReviewStep({ selection }: { selection: SelectedInvestigation }) {
     <div className={styles.candidateSummary}>
       <strong>가족 우선순위 {selection.family.familyScore.toFixed(3)}</strong>
       <span>후보 점수 {selection.candidate.investigationScore.toFixed(3)}는 조사 순서 참고값입니다.</span>
-      <ReasonList reasons={selection.candidate.reasons ?? []} />
+      <ReasonList reasons={selection.candidate.reasons ?? []} availableSignals={parseSignalList(selection.candidate.availableSignals)} unavailableSignals={parseSignalList(selection.candidate.unavailableSignals)} />
     </div>
     <label className={styles.reasonField}>조사 사유
       <textarea maxLength={500} rows={3} value={reason} onChange={(event) => { setReason(event.target.value); setRevealed(null) }} placeholder="이 후보를 확인해야 하는 구체적인 업무 사유를 입력해 주세요." />
@@ -667,7 +688,8 @@ function FinalResultStep({ selection, restore }: { selection: SelectedInvestigat
       <div><dt>조사 묶음 우선순위</dt><dd>{selection.family.familyScore.toFixed(3)}</dd></div>
       <div><dt>선택 후보 우선순위</dt><dd>{selection.candidate.investigationScore.toFixed(3)} / {selection.candidate.priorityBand}</dd></div>
       <div><dt>후보 규모</dt><dd>계정 {selection.candidate.distinctAccountCount}개, 공연 {selection.candidate.distinctEventCount}개, 회차 {selection.candidate.distinctPerformanceCount}개</dd></div>
-      <div><dt>근거</dt><dd><ReasonList reasons={selection.candidate.reasons ?? []} /></dd></div>
+      <div><dt>분석 모델</dt><dd>{modelLabel(selection.run.scoreVersion)}</dd></div>
+      <div><dt>근거</dt><dd><ReasonList reasons={selection.candidate.reasons ?? []} availableSignals={parseSignalList(selection.candidate.availableSignals)} unavailableSignals={parseSignalList(selection.candidate.unavailableSignals)} /></dd></div>
     </dl> : <ErrorState title={`분석 상태 ${selection.run.status}`} description="실패, 차단, 대기 상태를 정상 0건 결과로 취급하지 않습니다." onRetry={() => undefined} />}
     <section className={styles.limitations}>
       <h3>결과 해석과 한계</h3>
@@ -694,9 +716,33 @@ function FinalResultStep({ selection, restore }: { selection: SelectedInvestigat
   </Card>
 }
 
-function ReasonList({ reasons }: { reasons: readonly { code: string; count: number; performances: readonly string[]; strengthRank: number }[] }) {
-  if (reasons.length === 0) return <p className={styles.muted}>저장된 후보 근거가 없습니다.</p>
-  return <ul className={styles.reasonList}>{reasons.map((reason) => <li key={`${reason.code}:${reason.strengthRank}`}><strong>{reasonLabel(reason.code)}</strong> / {reason.count}개 계정 / {reason.performances.length}개 회차</li>)}</ul>
+function ReasonList({ reasons, availableSignals = [], unavailableSignals = [] }: {
+  reasons: readonly { code: string; count: number; performances: readonly string[]; strengthRank: number }[]
+  availableSignals?: readonly string[]; unavailableSignals?: readonly string[]
+}) {
+  const displaySignals = availableSignals.filter((signal) =>
+    (signal === 'REBOOK_CHAIN' || signal === 'RESOURCE_CONTINUITY' || signal.startsWith('ip_window:'))
+    && !reasons.some((reason) => reason.code === signal || (signal.startsWith('ip_window:') && reason.code === 'IP_SAME_WINDOW')))
+  const relevantUnavailable = unavailableSignals.filter((signal) => ['E2_RESOURCE_RETENTION_UNVERIFIED', 'ip_window'].includes(signal))
+  if (reasons.length === 0 && displaySignals.length === 0 && relevantUnavailable.length === 0) return <p className={styles.muted}>저장된 후보 근거가 없습니다.</p>
+  return <>
+    {reasons.length > 0 && <ul className={styles.reasonList}>{reasons.map((reason) => <li key={`${reason.code}:${reason.strengthRank}`}><strong>{reasonLabel(reason.code)}</strong> / {reason.count}개 계정 / {reason.performances.length}개 회차</li>)}</ul>}
+    {displaySignals.length > 0 && <p className={styles.muted}>확인된 신호: {displaySignals.map(reasonLabel).join(', ')}</p>}
+    {relevantUnavailable.length > 0 && <p className={styles.muted}>확인할 수 없는 신호: {relevantUnavailable.map(reasonLabel).join(', ')}</p>}
+  </>
+}
+
+function parseSignalList(value: string) {
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
+  } catch { return [] }
+}
+
+function modelLabel(scoreVersion: string) {
+  if (scoreVersion === exp3ScoreVersion) return 'exp3 재예매 및 자원 연속성'
+  if (scoreVersion === multiPerformanceScoreVersion) return 'exp2 다회차 기준 모델'
+  return '퇴역된 이전 모델 (기존 결과 조회 전용)'
 }
 
 function ScopeFailure({ result, retry }: { result: Exclude<AdminApiResult<unknown>, { kind: 'success' }>; retry: () => void }) {
@@ -719,6 +765,7 @@ function accessMessage(result: Exclude<AdminApiResult<unknown>, { kind: 'success
 }
 
 function reasonLabel(code: string) {
+  if (code.startsWith('ip_window:')) return '10분 안 같은 인터넷 주소'
   const labels: Record<string, string> = {
     SHARED_REFUND_ACCOUNT: '같은 환불 계좌', refund_account_hash: '같은 환불 계좌',
     SHARED_PHONE: '같은 연락처', phone_hash: '같은 연락처',
@@ -729,6 +776,7 @@ function reasonLabel(code: string) {
     RESOURCE_CONTINUITY: '공연 간 자원 연결', resource_continuity: '공연 간 자원 연결',
     REPEATED_PERFORMANCES: '여러 회차 반복', stable_account_cocluster: '여러 회차 반복',
     HIGH_QUANTITY: '계정당 최대 수량을 반복해서 샀습니다',
+    E2_RESOURCE_RETENTION_UNVERIFIED: '자원 보유기간 검증 미완료',
   }
   return labels[code] ?? '알 수 없는 근거'
 }
