@@ -524,7 +524,7 @@ function CandidateFamiliesStep({ runContext, initialPage, onSelect }: { runConte
         <header><div><h3>의심 묶음</h3><p>조사 우선순위 {family.familyScore.toFixed(3)} / 후보 {family.candidates.length}개</p></div></header>
         {family.candidates.map((candidate) => <section key={candidate.candidateId} className={styles.candidateCard}>
           <div><strong>{candidate.priorityBand} 조사 후보</strong><span> 점수 {candidate.investigationScore.toFixed(3)} / 계정 {candidate.distinctAccountCount}개 / 회차 {candidate.distinctPerformanceCount}개</span></div>
-          <ReasonList reasons={candidate.reasons ?? []} availableSignals={parseSignalList(candidate.availableSignals)} unavailableSignals={parseSignalList(candidate.unavailableSignals)} />
+          <ReasonList reasons={candidate.reasons ?? []} availableSignals={parseSignalList(candidate.availableSignals)} unavailableSignals={parseSignalList(candidate.unavailableSignals)} normalSharingPossibilities={parseSignalList(candidate.normalSharingPossibilities)} />
           <Button size="small" variant="secondary" onClick={() => { if (run !== null) onSelect({ eventId: runContext.eventId, runId: runContext.runId, familyPage: data.page, run, family, candidate }) }}>이 후보 검토</Button>
         </section>)}
       </article>)}</div>}
@@ -689,7 +689,7 @@ function FinalResultStep({ selection, restore }: { selection: SelectedInvestigat
       <div><dt>선택 후보 우선순위</dt><dd>{selection.candidate.investigationScore.toFixed(3)} / {selection.candidate.priorityBand}</dd></div>
       <div><dt>후보 규모</dt><dd>계정 {selection.candidate.distinctAccountCount}개, 공연 {selection.candidate.distinctEventCount}개, 회차 {selection.candidate.distinctPerformanceCount}개</dd></div>
       <div><dt>분석 모델</dt><dd>{modelLabel(selection.run.scoreVersion)}</dd></div>
-      <div><dt>근거</dt><dd><ReasonList reasons={selection.candidate.reasons ?? []} availableSignals={parseSignalList(selection.candidate.availableSignals)} unavailableSignals={parseSignalList(selection.candidate.unavailableSignals)} /></dd></div>
+      <div><dt>근거</dt><dd><ReasonList reasons={selection.candidate.reasons ?? []} availableSignals={parseSignalList(selection.candidate.availableSignals)} unavailableSignals={parseSignalList(selection.candidate.unavailableSignals)} normalSharingPossibilities={parseSignalList(selection.candidate.normalSharingPossibilities)} /></dd></div>
     </dl> : <ErrorState title={`분석 상태 ${selection.run.status}`} description="실패, 차단, 대기 상태를 정상 0건 결과로 취급하지 않습니다." onRetry={() => undefined} />}
     <section className={styles.limitations}>
       <h3>결과 해석과 한계</h3>
@@ -716,27 +716,59 @@ function FinalResultStep({ selection, restore }: { selection: SelectedInvestigat
   </Card>
 }
 
-function ReasonList({ reasons, availableSignals = [], unavailableSignals = [] }: {
+function ReasonList({ reasons, availableSignals = [], unavailableSignals = [], normalSharingPossibilities = [] }: {
   reasons: readonly { code: string; count: number; performances: readonly string[]; strengthRank: number }[]
-  availableSignals?: readonly string[]; unavailableSignals?: readonly string[]
+  availableSignals?: readonly string[]; unavailableSignals?: readonly string[]; normalSharingPossibilities?: readonly string[]
 }) {
   const displaySignals = availableSignals.filter((signal) =>
     (signal === 'REBOOK_CHAIN' || signal === 'RESOURCE_CONTINUITY' || signal.startsWith('ip_window:'))
     && !reasons.some((reason) => reason.code === signal || (signal.startsWith('ip_window:') && reason.code === 'IP_SAME_WINDOW')))
   const relevantUnavailable = unavailableSignals.filter((signal) => ['E2_RESOURCE_RETENTION_UNVERIFIED', 'ip_window'].includes(signal))
-  if (reasons.length === 0 && displaySignals.length === 0 && relevantUnavailable.length === 0) return <p className={styles.muted}>저장된 후보 근거가 없습니다.</p>
+  if (reasons.length === 0 && displaySignals.length === 0 && relevantUnavailable.length === 0 && normalSharingPossibilities.length === 0) return <p className={styles.muted}>저장된 후보 근거가 없습니다.</p>
   return <>
-    {reasons.length > 0 && <ul className={styles.reasonList}>{reasons.map((reason) => <li key={`${reason.code}:${reason.strengthRank}`}><strong>{reasonLabel(reason.code)}</strong> / {reason.count}개 계정 / {reason.performances.length}개 회차</li>)}</ul>}
+    {reasons.length > 0 && <ul className={styles.reasonList}>{reasons.map((reason) => {
+      const guidance = reasonGuidance(reason.code)
+      return <li key={`${reason.code}:${reason.strengthRank}`}>
+        <strong>{reasonLabel(reason.code)}</strong> / {reason.count}개 계정 / {reason.performances.length}개 회차
+        {guidance !== null && <div><p>{guidance.summary}</p><p>담당자 확인: {guidance.check}</p><p>정상 가능성: {guidance.normal}</p></div>}
+        {reason.code === 'RESOURCE_CONTINUITY' && <p><Link to="/app/investigate/3">이전 공연 연결 후보를 별도 묶음으로 확인</Link></p>}
+      </li>
+    })}</ul>}
     {displaySignals.length > 0 && <p className={styles.muted}>확인된 신호: {displaySignals.map(reasonLabel).join(', ')}</p>}
     {relevantUnavailable.length > 0 && <p className={styles.muted}>확인할 수 없는 신호: {relevantUnavailable.map(reasonLabel).join(', ')}</p>}
+    {normalSharingPossibilities.length > 0 && <p className={styles.muted}>정상 공유 가능성: {normalSharingPossibilities.map(normalSharingLabel).join(', ')}. 근거를 확인한 뒤 담당자가 판단해 주세요.</p>}
   </>
 }
 
+function reasonGuidance(code: string): { summary: string; check: string; normal: string } | null {
+  const guidance: Record<string, { summary: string; check: string; normal: string }> = {
+    SHARED_REFUND_ACCOUNT: { summary: '여러 계정이 같은 환불 계좌 자원과 연결되어 있습니다.', check: '환불 계좌 정책의 승인 기록과 자원 보유기간 검증 상태를 확인합니다.', normal: '가족이나 공동 구매자가 환불 계좌를 공유할 수 있습니다.' },
+    SHARED_PHONE: { summary: '여러 계정이 같은 연락처 자원과 연결되어 있습니다.', check: '연락처 자원의 보유기간 근거와 원장 출처 상태를 확인합니다.', normal: '가족 구성원이 연락처를 함께 사용할 수 있습니다.' },
+    SHARED_ADDRESS: { summary: '여러 계정이 같은 배송지 자원과 연결되어 있습니다.', check: '배송지 자원의 사용 가능 여부와 출처 범위를 확인합니다.', normal: '같은 가구의 구성원이 배송지를 공유할 수 있습니다.' },
+    SHARED_DEVICE: { summary: '여러 계정이 같은 기기 자원과 연결되어 있습니다.', check: '기기 관측 시점과 승인된 보유기간 근거를 확인합니다.', normal: '가족 또는 공용 기기를 여러 이용자가 사용할 수 있습니다.' },
+    REBOOK_CHAIN: { summary: '취소 직후 다른 계정이 같은 좌석을 다시 예매한 관계입니다.', check: '취소와 재예매 사이의 시간 간격과 예매 시각을 확인합니다.', normal: '취소 좌석을 우연히 예매한 일반 이용자일 수 있습니다.' },
+    RESOURCE_CONTINUITY: { summary: '이전 공연 후보와 같은 연락처 또는 배송지 유형의 자원이 연결된 관계입니다.', check: '이전 공연의 후보와 조사 결과를 별도로 확인합니다.', normal: '같은 가족 구성원이 연락처나 배송지를 공유할 수 있습니다.' },
+    IP_SAME_WINDOW: { summary: '짧은 시간 안에 같은 인터넷 주소에서 예매한 관계입니다.', check: '회선 종류와 승인된 접속 기록을 확인합니다.', normal: '회사, 학교, PC방 또는 모바일 공유망일 수 있습니다.' },
+    HIGH_QUANTITY: { summary: '계정별 구매 한도에 도달한 구매가 여러 회차에서 확인된 관계입니다.', check: '확인된 실제 구매 수량과 관련 재판매 좌석 정보를 대조합니다.', normal: '가족이나 지인이 함께 관람할 표를 구매했을 수 있습니다.' },
+    REPEATED_PERFORMANCES: { summary: '여러 회차에서 반복해 나타난 계정 관계입니다.', check: '회차별 실제 구매 수량과 공개 원장 범위를 확인합니다.', normal: '여러 회차를 관람하는 이용자일 수 있습니다.' },
+  }
+  return guidance[code] ?? null
+}
+
+function normalSharingLabel(code: string) {
+  const labels: Record<string, string> = {
+    NORMAL_SHARED_POSSIBLE: '가족, 공동 주소 또는 공용 기기처럼 정상 공유일 가능성',
+  }
+  return labels[code] ?? '정상 공유 가능성이 배제되지 않음'
+}
+
 function parseSignalList(value: string) {
+  const trimmed = value.trim()
+  if (trimmed === '') return []
   try {
-    const parsed: unknown = JSON.parse(value)
+    const parsed: unknown = JSON.parse(trimmed)
     return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
-  } catch { return [] }
+  } catch { return trimmed.split(',').map((item) => item.trim()).filter((item) => item.length > 0) }
 }
 
 function modelLabel(scoreVersion: string) {

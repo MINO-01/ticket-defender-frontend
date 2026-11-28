@@ -38,6 +38,7 @@ const candidate = {
   reasons: [
     { code: 'SHARED_PHONE', count: 2, performances: [performanceA, performanceB], strengthRank: 2 },
     { code: 'HIGH_QUANTITY', count: 1, performances: [performanceA, performanceB], strengthRank: 3 },
+    { code: 'RESOURCE_CONTINUITY', count: 2, performances: [performanceB], strengthRank: 1 },
   ],
 }
 const targetItem = {
@@ -106,6 +107,9 @@ describe('관리자 조사 5단계 화면', () => {
     expect(JSON.parse(String(createRequest?.body)).scoreVersion).toBe('score-v3-exp3-continuity')
     fireEvent.click(screen.getByRole('button', { name: /의심 묶음 찾기/ }))
     expect(await screen.findByText('계정당 최대 수량을 반복해서 샀습니다')).toBeInTheDocument()
+    expect(screen.getByText(/확인된 실제 구매 수량과 관련 재판매 좌석 정보를 대조합니다/)).toBeInTheDocument()
+    expect(screen.getByText(/가족, 공동 주소 또는 공용 기기처럼 정상 공유일 가능성/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '이전 공연 연결 후보를 별도 묶음으로 확인' })).toHaveAttribute('href', '/app/investigate/3')
     fireEvent.click(await screen.findByRole('button', { name: '이 후보 검토' }))
     fireEvent.click(screen.getByRole('button', { name: /의심 묶음 검토/ }))
 
