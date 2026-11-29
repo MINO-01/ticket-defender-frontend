@@ -216,7 +216,9 @@ describe('관리자 공통 API 클라이언트', () => {
       await expect(client.requestInvestigationTargets(targetPath, '합성 검토 사유', targetPageSchema)).resolves.toMatchObject({ kind: 'success', data: { id: 'synthetic-target-page' } })
       const [url, init] = fetchImpl.mock.calls[0]
       expect(url).toBe(targetPath)
-      expect(init?.headers).toMatchObject({ 'X-Investigation-Reason': '합성 검토 사유' })
+      expect(init?.headers).toMatchObject({ 'X-Investigation-Reason': encodeURIComponent('합성 검토 사유') })
+      // 실제 브라우저 Headers는 ByteString이 아닌 값을 거부하므로 같은 변환을 통과해야 한다.
+      expect(() => new Headers(init?.headers as HeadersInit)).not.toThrow()
       expect(init).toMatchObject({ method: 'GET', body: undefined, credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' })
     })
 
