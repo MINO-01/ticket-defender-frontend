@@ -192,7 +192,8 @@ export function createAdminApiClient({ getAccessToken, onUnauthorized, fetchImpl
 
     async requestInvestigationTargets<T>(path: string, reason: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<AdminApiResult<T>> {
       if (!investigationPath(path, '') || !validInvestigationReason(reason)) throw new TypeError('조사 대상 조회 경로 또는 사유가 올바르지 않습니다')
-      const sent = await send(path, 'GET', 'application/json, application/problem+json', undefined, signal, undefined, { 'X-Investigation-Reason': reason.trim() })
+      // 브라우저 fetch는 ISO-8859-1 밖의 문자를 헤더에 넣지 못하므로 사유를 UTF-8 percent-encoding으로 보낸다. Backend가 이 헤더만 복원한다.
+      const sent = await send(path, 'GET', 'application/json, application/problem+json', undefined, signal, undefined, { 'X-Investigation-Reason': encodeURIComponent(reason.trim()) })
       if (sent.kind !== 'response') return sent
       const { response } = sent
       if (response.status !== 200 || !response.headers.get('Cache-Control')?.toLowerCase().includes('no-store')) {
