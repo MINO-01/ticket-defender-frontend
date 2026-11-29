@@ -193,6 +193,7 @@ function CandidateDetail({ eventId, runId, candidate }: { eventId: string; runId
     <dl className={styles.factList}><div><dt>공연 수 / 서로 다른 회차 수</dt><dd>공연 {candidate.distinctEventCount}개 / 회차 {candidate.distinctPerformanceCount}개</dd></div><div><dt>L / G / B</dt><dd>{String(detail?.L ?? '미확인')} / {String(detail?.G ?? '미확인')} / {String(detail?.B ?? '미확인')}</dd></div><div><dt>Q / 회차 반복 R</dt><dd>{String(detail?.Q ?? '미확인')} / {String(detail?.R ?? '미확인')}</dd></div><div><dt>수량 상태와 사유</dt><dd>{String(detail?.quantityStatus ?? '미확인')} / {String(detail?.quantityReason ?? '정책 미포함')}</dd></div></dl>
     <p className={styles.muted}>R은 서로 다른 회차 수 기준입니다: min((회차 수 - 1) / 3, 1). 같은 공연의 다른 회차도 반복으로 셉니다.</p>
     <p>가용 신호: <SignalList value={candidate.availableSignals} />. 제외 신호: <SignalList value={candidate.excludedSignals} />. 가용하지 않은 신호: <SignalList value={candidate.unavailableSignals} />. 정상 공유 가능성: {candidate.normalSharingPossibilities}.</p>
+    <p className={styles.muted}>자원 연속성은 승인된 보유 정책 범위에서만 표시됩니다. 기기는 관측 후 90일 안의 자료만 허용하고, 환불 계좌는 담당 관리자 승인 기록의 정책 버전과 유효기간이 확인된 경우에만 사용합니다. 연락처와 주소는 승인된 보유기간 근거가 없어 제외됩니다.</p>
     <h4>다음 확인 항목</h4><ul><li>각 출처 batch와 공개 원장 version을 확인합니다.</li><li>신호가 반복된 계정 관계를 원본 계약 밖으로 내보내지 않은 승인 자료와 대조합니다.</li><li>가족, 공동 주소, 공용 기기 등 정상 공유 가능성을 검토합니다.</li><li>가용하지 않은 신호는 근거가 있다고 간주하지 않습니다.</li></ul>
     {relationships.result === null ? <LoadingSkeleton label="관계 근거를 불러오는 중" />
       : relationships.result.kind !== 'success' ? <Failure result={relationships.result} retry={relationships.retry} fallback="관계 근거를 불러오지 못했습니다" />

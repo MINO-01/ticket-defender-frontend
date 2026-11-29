@@ -127,6 +127,8 @@ describe('다회차 조사 화면', () => {
     await within(detail).findByRole('table', { name: '검증된 관계' })
     expect(within(detail).getByText('공연 1개 / 회차 2개')).toBeInTheDocument()
     expect(within(detail).getByText(/R은 서로 다른 회차 수 기준입니다/)).toBeInTheDocument()
+    expect(within(detail).getByText(/기기는 관측 후 90일 안의 자료만 허용하고, 환불 계좌는 담당 관리자 승인 기록의 정책 버전과 유효기간이 확인된 경우에만 사용합니다/)).toBeInTheDocument()
+    expect(within(detail).getByText(/연락처와 주소는 승인된 보유기간 근거가 없어 제외됩니다/)).toBeInTheDocument()
     expect(within(detail).getAllByText('IP 시간창(기업과 교육망)')[0]).toHaveAttribute('title', 'ip_window:CORPORATE_EDU')
     expect(within(detail).getAllByText('결제')[0]).toHaveAttribute('title', 'payment_hash')
     const relationships = within(detail).getByRole('table', { name: '검증된 관계' })
