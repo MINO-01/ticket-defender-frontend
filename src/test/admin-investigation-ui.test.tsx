@@ -109,7 +109,11 @@ describe('관리자 조사 5단계 화면', () => {
     expect(await screen.findByText('계정당 최대 수량을 반복해서 샀습니다')).toBeInTheDocument()
     expect(screen.getByText(/확인된 실제 구매 수량과 관련 재판매 좌석 정보를 대조합니다/)).toBeInTheDocument()
     expect(screen.getByText(/가족, 공동 주소 또는 공용 기기처럼 정상 공유일 가능성/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '이전 공연 연결 후보를 별도 묶음으로 확인' })).toHaveAttribute('href', '/app/investigate/3')
+    const continuityLink = screen.getByRole('link', { name: '이전 공연 연결 후보를 별도 묶음으로 확인' })
+    expect(continuityLink).toHaveAttribute('href', `/app/investigate/3#investigation-family-${encodeURIComponent(candidateId)}`)
+    expect(document.getElementById(`investigation-family-${encodeURIComponent(candidateId)}`)).toBeInTheDocument()
+    expect(screen.getByText(/기기는 관측 시점 기준 90일 이내인지/)).toBeInTheDocument()
+    expect(screen.getByText(/연락처와 주소는 승인된 보유기간 근거가 없어 이 연결에서 제외됩니다/)).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: '이 후보 검토' }))
     fireEvent.click(screen.getByRole('button', { name: /의심 묶음 검토/ }))
 
