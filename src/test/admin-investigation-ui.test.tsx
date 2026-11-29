@@ -38,6 +38,7 @@ const candidate = {
   reasons: [
     { code: 'SHARED_PHONE', count: 2, performances: [performanceA, performanceB], strengthRank: 2 },
     { code: 'HIGH_QUANTITY', count: 1, performances: [performanceA, performanceB], strengthRank: 3 },
+    { code: 'RESOURCE_CONTINUITY', count: 2, performances: [performanceB], strengthRank: 1 },
   ],
 }
 const targetItem = {
@@ -76,7 +77,13 @@ describe('관리자 조사 5단계 화면', () => {
         const performanceId = eventId === eventA ? performanceA : performanceB
         return json({ items: [{ eventId, performanceId, eventReference: `EXT-${eventId === eventA ? 'A' : 'B'}`, sourceBatchId: 'synthetic-batch', ledgerVersionId: targetId }], page: 0, pageSize: 100, hasNext: false })
       }
-      if (url.pathname === '/api/v1/admin/multi-event-investigations' && init?.method === 'POST') return json({ runId, existing: false, status: 'PENDING' }, 202)
+      if (url.pathname === `/api/v1/admin/multi-event-investigations/events/${eventA}/models`) return json([
+        { scoreVersion: 'score-v2-exp2-multi-performance-recurrence', projectionVersion: 'projection-v2.2-exp2-ipwindow-softhub', enabled: true, disabledReason: null },
+        { scoreVersion: 'score-v3-exp3-continuity', projectionVersion: 'projection-v3-exp3-continuity-ipwindow-2offset', enabled: true, disabledReason: null },
+      ])
+      if (url.pathname === '/api/v1/admin/multi-event-investigations' && init?.method === 'POST') {
+        return json({ runId, existing: false, status: 'PENDING' }, 202)
+      }
       if (url.pathname === `/api/v1/admin/multi-event-investigations/events/${eventA}/${runId}`) return json(run)
       if (url.pathname === `/api/v1/admin/multi-event-investigations/events/${eventA}/${runId}/candidate-families`) return json({ items: [{ familyId: candidateId, familyScore: 0.22, candidates: [candidate] }], page: 0, pageSize: 20, hasNext: false })
       if (url.pathname.endsWith(`/candidates/${candidateId}/targets`)) {
@@ -91,11 +98,22 @@ describe('관리자 조사 5단계 화면', () => {
     const view = render(<MemoryRouter initialEntries={['/app/investigate/2']}><AdminAuthProvider adapter={adapter()}><RequireAdminAuth><Routes><Route path="/app/investigate/:step" element={<InvestigationWizardRoute />} /></Routes></RequireAdminAuth></AdminAuthProvider></MemoryRouter>)
     fireEvent.click(await screen.findByLabelText('공연 A'))
     fireEvent.click(screen.getByLabelText('공연 B'))
+    await waitFor(() => expect(screen.getByLabelText('분석 모델')).toHaveValue('score-v2-exp2-multi-performance-recurrence'))
+    fireEvent.change(screen.getByLabelText('분석 모델'), { target: { value: 'score-v3-exp3-continuity' } })
     await waitFor(() => expect(screen.getByRole('button', { name: '조사 분석 실행' })).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: '조사 분석 실행' }))
     await screen.findByText('조사 분석 요청 접수: PENDING')
+    const createRequest = calls.find((call) => call.path === '/api/v1/admin/multi-event-investigations' && call.method === 'POST')
+    expect(JSON.parse(String(createRequest?.body)).scoreVersion).toBe('score-v3-exp3-continuity')
     fireEvent.click(screen.getByRole('button', { name: /의심 묶음 찾기/ }))
     expect(await screen.findByText('계정당 최대 수량을 반복해서 샀습니다')).toBeInTheDocument()
+    expect(screen.getByText(/확인된 실제 구매 수량과 관련 재판매 좌석 정보를 대조합니다/)).toBeInTheDocument()
+    expect(screen.getByText(/가족, 공동 주소 또는 공용 기기처럼 정상 공유일 가능성/)).toBeInTheDocument()
+    const continuityLink = screen.getByRole('link', { name: '이전 공연 연결 후보를 별도 묶음으로 확인' })
+    expect(continuityLink).toHaveAttribute('href', `/app/investigate/3#investigation-family-${encodeURIComponent(candidateId)}`)
+    expect(document.getElementById(`investigation-family-${encodeURIComponent(candidateId)}`)).toBeInTheDocument()
+    expect(screen.getByText(/기기는 관측 시점 기준 90일 이내인지/)).toBeInTheDocument()
+    expect(screen.getByText(/연락처와 주소는 승인된 보유기간 근거가 없어 이 연결에서 제외됩니다/)).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: '이 후보 검토' }))
     fireEvent.click(screen.getByRole('button', { name: /의심 묶음 검토/ }))
 
