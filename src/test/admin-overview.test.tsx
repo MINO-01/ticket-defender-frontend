@@ -50,7 +50,7 @@ function problem(status: number, code: string) {
 
 const eventA = { id: EVENT_A, externalEventId: 'synthetic-a', name: '합성 공연 A' }
 const events = { items: [eventA, { id: EVENT_B, externalEventId: 'synthetic-b', name: '합성 공연 B' }], page: 0, pageSize: 100, totalItems: 2, hasNext: false }
-const fanSummary = { fanReportId: '44444444-4444-4444-8444-444444444441', reportType: 'PREMIUM_RESALE', intakeStatus: 'RECEIVED', receivedAt: '2026-11-01T09:30:00Z', submittedPerformanceAt: '2026-12-01T10:00:00Z', evidenceCount: 1, storedEvidenceCount: 1 }
+const fanSummary = { fanReportId: '44444444-4444-4444-8444-444444444441', reportType: 'PREMIUM_RESALE', intakeStatus: 'RECEIVED', receivedAt: '2026-11-01T09:30:00Z', submittedPerformanceAt: '2026-12-01T10:00:00', submittedPerformanceTimeBasis: 'FAN_ENTERED_LOCAL_TIME_ZONE_UNSPECIFIED', evidenceCount: 1, storedEvidenceCount: 1 }
 const clusterSummary = { analysisRequestId: 'run-1', clusterId: 'cluster-1', riskScore: 0.82, analysisAlgorithm: 'LOUVAIN', analysisAlgorithmVersion: '1.0.0', analyzedAt: '2026-10-08T10:15:30Z', storedMemberCount: 2 }
 
 function fanPage(totalItems: number, overrides: Record<string, unknown> = {}) {

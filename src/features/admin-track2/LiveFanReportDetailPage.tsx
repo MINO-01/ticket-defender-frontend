@@ -17,7 +17,7 @@ import { PerformanceSection } from './PerformancePanels'
 import { StatusPill } from './StatusPill'
 import {
   analysisStatusLabels, candidateMatchReasonLabels, executionStatusLabels, fanReportDetailPath, fanReportDetailSchema, fanReportListRoute, fieldStateLabels,
-  formatBytes, formatCode, formatUtc, intakeStatusLabels, intakeTone, listingAnalysesPath, listingAnalysisPageSchema, listingFieldLabels, listingFieldNames,
+  formatBytes, formatCode, formatFanLocalDateTime, formatUtc, intakeStatusLabels, intakeTone, listingAnalysesPath, listingAnalysisPageSchema, listingFieldLabels, listingFieldNames,
   readFanReportId, storageStatusLabels, unknownReasonLabels, fanReportReference, intakeStatusHelp,
 } from './track2Api'
 import type { FanReportDetail, FanReportEvidence, ListingAnalysis, ListingField, ListingFieldName } from './track2Api'
@@ -139,7 +139,7 @@ function FanInputPanel({ report }: { report: FanReportDetail }) {
   return <Card className={styles.panel}>
     <div className={styles.panelHeading}><h2>팬 입력 정보</h2><span>팬이 입력한 값이며 검증되지 않았습니다</span></div>
     <dl className={styles.factList}>
-      <div><dt>공연 일시 (팬 입력)</dt><dd>{formatUtc(report.submittedPerformanceAt)}</dd></div>
+      <div><dt>공연 일시 (팬 입력)</dt><dd>{formatFanLocalDateTime(report.submittedPerformanceAt)}</dd></div>
       <div><dt>좌석 구역</dt><dd>{textOrNone(report.seatArea)}</dd></div>
       <div><dt>판매 플랫폼</dt><dd>{textOrNone(report.platform)}</dd></div>
       <div><dt>판매자 표시</dt><dd>{textOrNone(report.seller)}</dd></div>

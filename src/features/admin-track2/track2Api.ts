@@ -25,6 +25,8 @@ export type ListingFieldName = (typeof listingFieldNames)[number]
 const sha256Pattern = /^[0-9a-f]{64}$/
 // 접수 API는 OffsetDateTime(오프셋 포함), 분석 이력 API는 LocalDateTime(오프셋 없음, 계약상 UTC)으로 직렬화한다.
 const offsetDateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/
+// 팬이 입력한 공연 일시는 시간대가 없는 현지 시각이다. 서버도 시간대를 붙이지 않는다.
+const fanLocalDateTimePattern = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d{1,9})?)?$/
 const utcDateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})?$/
 
 function toInstant(value: string) {
@@ -33,6 +35,8 @@ function toInstant(value: string) {
 
 const offsetDateTime = z.string().refine((value) => offsetDateTimePattern.test(value) && !Number.isNaN(Date.parse(value)))
 export const utcDateTime = z.string().refine((value) => utcDateTimePattern.test(value) && !Number.isNaN(Date.parse(toInstant(value))))
+const fanLocalDateTime = z.string().regex(fanLocalDateTimePattern)
+const fanPerformanceTimeBasis = z.literal('FAN_ENTERED_LOCAL_TIME_ZONE_UNSPECIFIED')
 const uuid = z.string().refine(isUuid).transform((value) => value.toLowerCase())
 
 const eventSchema = z.object({ id: uuid, externalEventId: z.string(), name: z.string().min(1) })
@@ -47,7 +51,8 @@ const summarySchema = z.object({
   reportType: z.enum(reportTypes),
   intakeStatus: z.enum(intakeStatuses),
   receivedAt: offsetDateTime,
-  submittedPerformanceAt: offsetDateTime,
+  submittedPerformanceAt: fanLocalDateTime,
+  submittedPerformanceTimeBasis: fanPerformanceTimeBasis,
   evidenceCount: z.number().int().nonnegative(),
   storedEvidenceCount: z.number().int().nonnegative(),
 }).refine((item) => item.storedEvidenceCount <= item.evidenceCount)
@@ -82,7 +87,8 @@ export const fanReportDetailSchema = z.object({
   intakeStatus: z.enum(intakeStatuses),
   receivedAt: offsetDateTime,
   retentionUntil: offsetDateTime,
-  submittedPerformanceAt: offsetDateTime,
+  submittedPerformanceAt: fanLocalDateTime,
+  submittedPerformanceTimeBasis: fanPerformanceTimeBasis,
   seatArea: z.string().nullable(),
   description: z.string(),
   listingUrl: z.string().nullable(),
@@ -215,6 +221,12 @@ export function readIntakeStatusParam(value: string | null): IntakeStatus | null
 
 export function formatUtc(value: string) {
   return `${new Date(toInstant(value)).toISOString().slice(0, 16).replace('T', ' ')} UTC`
+}
+
+/** 팬 입력 공연 일시를 시간대 변환 없이 입력된 숫자 그대로 보여 준다. 브라우저 시간대도 적용하지 않는다. */
+export function formatFanLocalDateTime(value: string) {
+  const match = fanLocalDateTimePattern.exec(value)
+  return match ? `${match[1]} ${match[2]} (시간대 미지정)` : '형식을 확인할 수 없는 일시'
 }
 
 export function formatBytes(value: number) {

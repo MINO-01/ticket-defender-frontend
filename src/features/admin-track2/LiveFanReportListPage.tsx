@@ -11,7 +11,7 @@ import type { AdminEvent } from '../admin-events/adminEventsApi'
 import { verifiedPerformanceRoute } from './candidatePipelineApi'
 import { StatusPill } from './StatusPill'
 import {
-  fanReportDetailRoute, fanReportListPath, fanReportReference, intakeStatusHelp, fanReportPageSchema, formatUtc, intakeStatusLabels, intakeStatuses, intakeTone, readIntakeStatusParam, readPageParam,
+  fanReportDetailRoute, fanReportListPath, fanReportReference, intakeStatusHelp, fanReportPageSchema, formatFanLocalDateTime, formatUtc, intakeStatusLabels, intakeStatuses, intakeTone, readIntakeStatusParam, readPageParam,
 } from './track2Api'
 import type { FanReportSummary, IntakeStatus } from './track2Api'
 import { reportTypeLabels } from './track2Model'
@@ -79,7 +79,7 @@ function ReportList({ event }: { event: AdminEvent }) {
     { key: 'received', header: '접수일', render: (report: FanReportSummary) => <time dateTime={report.receivedAt}>{formatUtc(report.receivedAt)}</time> },
     { key: 'intake', header: '접수 상태', render: (report: FanReportSummary) => <StatusPill label={intakeStatusLabels[report.intakeStatus]} tone={intakeTone(report.intakeStatus)} /> },
     { key: 'evidence', header: '증거 (저장 완료 / 접수)', render: (report: FanReportSummary) => `${report.storedEvidenceCount} / ${report.evidenceCount}개` },
-    { key: 'performance', header: '팬 입력 공연 일시', render: (report: FanReportSummary) => <span>{formatUtc(report.submittedPerformanceAt)}<small className={styles.cellSub}>검증된 회차 아님</small></span> },
+    { key: 'performance', header: '팬 입력 공연 일시', render: (report: FanReportSummary) => <span>{formatFanLocalDateTime(report.submittedPerformanceAt)}<small className={styles.cellSub}>검증된 회차 아님</small></span> },
     { key: 'detail', header: '조사', render: (report: FanReportSummary) => <Link className={styles.detailLink} to={fanReportDetailRoute(report.fanReportId)} aria-label={`${report.fanReportId} 상세 보기`}>조사 열기</Link> },
   ]
 
