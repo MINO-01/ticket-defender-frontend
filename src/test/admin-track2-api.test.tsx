@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { track2PipelineDefault, withoutPipelineReads } from './track2PipelineDefaults'
 import type { AdminAuthAdapter } from '../features/admin-auth/authAdapter'
+import { fanReportPageSchema, formatFanLocalDateTime } from '../features/admin-track2/track2Api'
 
 // Mock 인증 어댑터와 fetch로 관리자 Track 2 팬 제보 조회 API 연동 계약을 검증한다.
 // 응답 형식은 Backend main a1eb50c의 AdminFanReportDto와 ListingContextAnalysisDto 직렬화 형식을 따른다.
@@ -62,7 +63,7 @@ const eventB = { id: EVENT_B, externalEventId: 'synthetic-b', name: '합성 공�
 const eventPage = (items = [eventA, eventB]) => ({ items, page: 0, pageSize: 100, totalItems: items.length, hasNext: false })
 
 function summary(overrides: Record<string, unknown> = {}) {
-  return { fanReportId: REPORT_1, reportType: 'PREMIUM_RESALE', intakeStatus: 'RECEIVED', receivedAt: '2026-11-01T09:30:00Z', submittedPerformanceAt: '2026-12-01T10:00:00Z', evidenceCount: 2, storedEvidenceCount: 1, ...overrides }
+  return { fanReportId: REPORT_1, reportType: 'PREMIUM_RESALE', intakeStatus: 'RECEIVED', receivedAt: '2026-11-01T09:30:00Z', submittedPerformanceAt: '2026-12-01T10:00:00', submittedPerformanceTimeBasis: 'FAN_ENTERED_LOCAL_TIME_ZONE_UNSPECIFIED', evidenceCount: 2, storedEvidenceCount: 1, ...overrides }
 }
 
 function reportPage(event = eventA, items = [summary()], extra: Record<string, unknown> = {}) {
@@ -79,7 +80,7 @@ const failedEvidence = { evidenceId: EVIDENCE_2, mediaType: 'image/jpeg', byteSi
 function detail(overrides: Record<string, unknown> = {}) {
   return {
     fanReportId: REPORT_1, event: eventA, reportType: 'PREMIUM_RESALE', intakeStatus: 'RECEIVED',
-    receivedAt: '2026-11-01T09:30:00Z', retentionUntil: '2027-11-01T09:30:00Z', submittedPerformanceAt: '2026-12-01T10:00:00Z',
+    receivedAt: '2026-11-01T09:30:00Z', retentionUntil: '2027-11-01T09:30:00Z', submittedPerformanceAt: '2026-12-01T10:00:00', submittedPerformanceTimeBasis: 'FAN_ENTERED_LOCAL_TIME_ZONE_UNSPECIFIED',
     seatArea: 'R석 2구역', description: '<img src=x onerror=alert(1)> 합성 설명\n둘째 줄', listingUrl: 'https://listing.invalid/item/1',
     platform: '합성 마켓', seller: '합성판매자', askingPrice: 250000, evidence: [storedEvidence, failedEvidence], ...overrides,
   }
@@ -184,6 +185,9 @@ describe('Track 2 팬 제보 목록 실제 API', () => {
     expect(within(table).getByText('0 / 1개')).toBeInTheDocument()
     expect(within(table).getAllByText('2026-11-01 09:30 UTC')).toHaveLength(2)
     expect(within(table).getAllByText('검증된 회차 아님')).toHaveLength(2)
+    // 팬 입력 공연 일시는 시간대 없는 현지 시각이므로 UTC를 붙이거나 브라우저 시간대로 바꾸지 않는다.
+    expect(within(table).getAllByText('2026-12-01 10:00 (시간대 미지정)')).toHaveLength(2)
+    expect(within(table).queryByText('2026-12-01 10:00 UTC')).not.toBeInTheDocument()
     expect(within(table).getByRole('link', { name: `${REPORT_1} 상세 보기` })).toHaveAttribute('href', `/app/fan-reports/${REPORT_1}`)
     expect(screen.getByText('제보 수 (전체 접수 상태)').closest('section')).toHaveTextContent('2건')
     // 서버가 제공하지 않는 통계, 검색, 분석 상태와 예매 대조 필터를 표시하지 않는다.
@@ -641,5 +645,14 @@ describe('Track 2 데모 데이터 분리', () => {
     renderApp(`/app/fan-reports?eventId=${EVENT_A}`)
     expect(await screen.findByRole('alert')).toHaveTextContent('서버 오류로 조회하지 못했습니다')
     await waitFor(() => expect(screen.queryByText(/DEMO-|합성 데모 데이터|2026 Autumn Live/)).not.toBeInTheDocument())
+  })
+})
+
+describe('팬 입력 공연 일시 계약', () => {
+  it('시간대가 붙은 값은 팬 입력 현지 시각 계약 위반으로 거절한다', () => {
+    expect(fanReportPageSchema.safeParse(reportPage(eventA, [summary()])).success).toBe(true)
+    expect(fanReportPageSchema.safeParse(reportPage(eventA, [summary({ submittedPerformanceAt: '2026-12-01T10:00:00Z' })])).success).toBe(false)
+    expect(fanReportPageSchema.safeParse(reportPage(eventA, [summary({ submittedPerformanceTimeBasis: 'UTC' })])).success).toBe(false)
+    expect(formatFanLocalDateTime('2026-12-01T10:00:00')).toBe('2026-12-01 10:00 (시간대 미지정)')
   })
 })

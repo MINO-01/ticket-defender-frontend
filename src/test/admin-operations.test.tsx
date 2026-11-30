@@ -55,7 +55,7 @@ const eventA = { id: EVENT_A, externalEventId: 'synthetic-a', name: '합성 공�
 const events = { items: [eventA], page: 0, pageSize: 100, totalItems: 1, hasNext: false }
 
 function intakePage(status: string, totalItems: number, itemStatus = status) {
-  const item = { fanReportId: '44444444-4444-4444-8444-444444444441', reportType: 'PREMIUM_RESALE', intakeStatus: itemStatus, receivedAt: '2026-11-01T09:30:00Z', submittedPerformanceAt: '2026-12-01T10:00:00Z', evidenceCount: 1, storedEvidenceCount: 1 }
+  const item = { fanReportId: '44444444-4444-4444-8444-444444444441', reportType: 'PREMIUM_RESALE', intakeStatus: itemStatus, receivedAt: '2026-11-01T09:30:00Z', submittedPerformanceAt: '2026-12-01T10:00:00', submittedPerformanceTimeBasis: 'FAN_ENTERED_LOCAL_TIME_ZONE_UNSPECIFIED', evidenceCount: 1, storedEvidenceCount: 1 }
   return { event: eventA, items: totalItems > 0 ? [item] : [], page: 0, pageSize: 1, totalItems, hasNext: totalItems > 1 }
 }
 

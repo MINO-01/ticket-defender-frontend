@@ -55,7 +55,7 @@ const storedJpeg = { evidenceId: EVIDENCE_3, mediaType: 'image/jpeg', byteSize: 
 function detail(evidence: unknown[] = [storedPng, failedJpeg, storedJpeg]) {
   return {
     fanReportId: REPORT_1, event: { id: EVENT_A, externalEventId: 'synthetic-a', name: '합성 공연 A' }, reportType: 'PREMIUM_RESALE', intakeStatus: 'RECEIVED',
-    receivedAt: '2026-11-01T09:30:00Z', retentionUntil: '2027-11-01T09:30:00Z', submittedPerformanceAt: '2026-12-01T10:00:00Z',
+    receivedAt: '2026-11-01T09:30:00Z', retentionUntil: '2027-11-01T09:30:00Z', submittedPerformanceAt: '2026-12-01T10:00:00', submittedPerformanceTimeBasis: 'FAN_ENTERED_LOCAL_TIME_ZONE_UNSPECIFIED',
     seatArea: null, description: '합성 설명', listingUrl: null, platform: null, seller: '합성판매자', askingPrice: null, evidence,
   }
 }
