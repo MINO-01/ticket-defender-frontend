@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import cytoscape from 'cytoscape'
-import type { Core, ElementDefinition, EventObject } from 'cytoscape'
+import type { Core, ElementDefinition, EventObject, StylesheetJson } from 'cytoscape'
 import type { MultiEventCandidate, MultiEventRelationship } from './multiEventInvestigationApi'
 import { signalLabel } from './multiEventSignals'
 import {
@@ -35,6 +35,17 @@ function graphElements(nodes: MultiEventGraphNode[], edges: ReturnType<typeof bu
     ...edges.map((edge) => ({ data: { id: edge.id, source: edge.source, target: edge.target } })),
   ]
 }
+
+export const multiEventRelationshipGraphStyles: StylesheetJson = [
+  { selector: 'node', style: { label: 'data(label)', color: '#15243a', 'font-size': 12, 'font-family': 'system-ui, sans-serif', 'text-wrap': 'wrap', 'text-max-width': '132px', 'text-halign': 'center', 'text-valign': 'center', 'text-background-color': '#ffffff', 'text-background-opacity': 0.86, 'text-background-padding': '2px', 'overlay-opacity': 0, 'min-zoomed-font-size': 9 } },
+  { selector: 'node[kind = "account"]', style: { shape: 'ellipse', width: 56, height: 56, 'background-color': '#dcecff', 'border-color': '#2563a5', 'border-width': 2, 'text-valign': 'bottom', 'text-margin-y': 9 } },
+  { selector: 'node[kind = "relationship"]', style: { shape: 'round-rectangle', width: 184, height: 76, padding: '8px', 'background-color': '#ffffff', 'border-color': 'data(color)', 'border-width': 3, 'font-weight': 700 } },
+  { selector: 'edge', style: { width: 2, 'line-color': '#92a2b8', 'curve-style': 'bezier', opacity: 0.75, 'line-cap': 'round' } },
+  { selector: '.dimmed', style: { opacity: 0.16 } },
+  { selector: 'node.related', style: { opacity: 1, 'border-color': '#123f70', 'border-width': 4 } },
+  { selector: 'edge.related', style: { opacity: 1, 'line-color': '#123f70', width: 4 } },
+  { selector: ':selected', style: { 'border-color': '#123f70', 'border-width': 4, 'overlay-opacity': 0.12, 'overlay-color': '#3b82f6' } },
+]
 
 function selectedAccount(modelNodes: MultiEventGraphNode[], id: string | null): MultiEventAccountGraphNode | null {
   const node = modelNodes.find((item) => item.id === id)
@@ -82,15 +93,7 @@ export function MultiEventRelationshipGraph({ candidate, relationships, pageNumb
       userZoomingEnabled: true,
       userPanningEnabled: true,
       boxSelectionEnabled: false,
-      style: [
-        { selector: 'node', style: { label: 'data(label)', color: '#15243a', 'font-size': 12, 'font-family': 'system-ui, sans-serif', 'text-wrap': 'wrap', 'text-max-width': '132px', 'text-halign': 'center', 'text-valign': 'center', 'text-background-color': '#ffffff', 'text-background-opacity': 0.86, 'text-background-padding': '2px', 'overlay-opacity': 0, 'min-zoomed-font-size': 9 } },
-        { selector: 'node[kind = "account"]', style: { shape: 'ellipse', width: 56, height: 56, 'background-color': '#dcecff', 'border-color': '#2563a5', 'border-width': 2, 'text-valign': 'bottom', 'text-margin-y': 9 } },
-        { selector: 'node[kind = "relationship"]', style: { shape: 'round-rectangle', width: 184, height: 76, padding: '8px', 'background-color': '#ffffff', 'border-color': 'data(color)', 'border-width': 3, 'font-weight': 700 } },
-        { selector: 'edge', style: { width: 2, 'line-color': '#92a2b8', 'curve-style': 'bezier', opacity: 0.75, 'line-cap': 'round' } },
-        { selector: '.dimmed', style: { opacity: 0.16 } },
-        { selector: '.related', style: { opacity: 1, 'border-color': '#123f70', 'border-width': 4, 'line-color': '#123f70', width: 4 } },
-        { selector: ':selected', style: { 'border-color': '#123f70', 'border-width': 4, 'overlay-opacity': 0.12, 'overlay-color': '#3b82f6' } },
-      ],
+      style: multiEventRelationshipGraphStyles,
     })
     const selectNode = (event: EventObject) => setSelectedId(event.target.id())
     const clearOnBackground = (event: EventObject) => {
