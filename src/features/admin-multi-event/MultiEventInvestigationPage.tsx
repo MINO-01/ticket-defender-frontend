@@ -16,7 +16,8 @@ import {
   retiredScoreVersion,
 } from './multiEventInvestigationApi'
 import { parseSignalKeys, signalLabel } from './multiEventSignals'
-import type { MultiEventCandidate, MultiEventRelationship, MultiEventRun, MultiEventRunPage } from './multiEventInvestigationApi'
+import { MultiEventRelationshipGraph } from './MultiEventRelationshipGraph'
+import type { MultiEventCandidate, MultiEventRun, MultiEventRunPage } from './multiEventInvestigationApi'
 
 function randomRequestId() { return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null }
 function localInputDate(date: Date) { const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000); return local.toISOString().slice(0, 16) }
@@ -198,31 +199,12 @@ function CandidateDetail({ eventId, runId, candidate }: { eventId: string; runId
     {relationships.result === null ? <LoadingSkeleton label="관계 근거를 불러오는 중" />
       : relationships.result.kind !== 'success' ? <Failure result={relationships.result} retry={relationships.retry} fallback="관계 근거를 불러오지 못했습니다" />
         : relationships.result.data.items.length === 0 ? <EmptyState title="현재 페이지에 표시할 관계가 없습니다" />
-          : <><RelationshipGraph relationships={relationships.result.data.items} /><DataTable caption="검증된 관계" rows={relationships.result.data.items} getRowKey={(item) => item.relationshipId} columns={[{ key: 'signal', header: '신호', render: (item) => <SignalName signal={item.signalType} /> }, { key: 'accounts', header: '계정 수', render: (item) => `${item.accountCount}${item.membersTruncated ? ' (그래프 일부)' : ''}` }, { key: 'scopes', header: '공연 / 회차 출처', render: (item) => item.sourceScopes.map((scope) => `${scope.eventReference}/${scope.performanceId} batch ${scope.sourceBatchId}`).join(', ') }]} /><p><Button size="small" variant="secondary" disabled={relationshipPage===0} onClick={() => setRelationshipPage((value)=>Math.max(0,value-1))}>관계 이전</Button> <Button size="small" variant="secondary" disabled={!relationships.result.data.hasNext} onClick={() => setRelationshipPage((value)=>value+1)}>관계 다음</Button></p></>}
+          : <><MultiEventRelationshipGraph key={`${candidate.candidateId}:${relationships.result.data.page}`} candidate={candidate} relationships={relationships.result.data.items} pageNumber={relationships.result.data.page} /><DataTable caption="검증된 관계" rows={relationships.result.data.items} getRowKey={(item) => item.relationshipId} columns={[{ key: 'signal', header: '신호', render: (item) => <SignalName signal={item.signalType} /> }, { key: 'accounts', header: '계정 수', render: (item) => `${item.accountCount}${item.membersTruncated ? ' (그래프 일부)' : ''}` }, { key: 'scopes', header: '공연 / 회차 출처', render: (item) => item.sourceScopes.map((scope) => `${scope.eventReference}/${scope.performanceId} batch ${scope.sourceBatchId}`).join(', ') }]} /><p><Button size="small" variant="secondary" disabled={relationshipPage===0} onClick={() => setRelationshipPage((value)=>Math.max(0,value-1))}>관계 이전</Button> <Button size="small" variant="secondary" disabled={!relationships.result.data.hasNext} onClick={() => setRelationshipPage((value)=>value+1)}>관계 다음</Button></p></>}
     {members.result === null ? <LoadingSkeleton label="구성원 페이지를 불러오는 중" />
       : members.result.kind !== 'success' ? <Failure result={members.result} retry={members.retry} fallback="구성원 페이지를 불러오지 못했습니다" />
         : members.result.data.items.length === 0 ? <EmptyState title="표시할 구성원이 없습니다" />
           : <><DataTable caption="불투명 구성원" rows={members.result.data.items} getRowKey={(item) => item.memberId} columns={[{ key: 'member', header: '구성원', render: (item) => item.memberId }]} /><p><Button size="small" variant="secondary" disabled={memberPage===0} onClick={() => setMemberPage((value)=>Math.max(0,value-1))}>구성원 이전</Button> <Button size="small" variant="secondary" disabled={!members.result.data.hasNext} onClick={() => setMemberPage((value)=>value+1)}>구성원 다음</Button></p></>}
   </section>
-}
-
-function RelationshipGraph({ relationships }: { relationships: MultiEventRelationship[] }) {
-  const accountIds = [...new Set(relationships.flatMap((relationship) => relationship.memberIds))].slice(0, 20)
-  if (accountIds.length === 0) return <p className={styles.muted}>현재 페이지에 표시할 구성원 연결이 없습니다.</p>
-  const accountPositions = new Map(accountIds.map((id, index) => [id, { x: 44, y: 30 + index * 28 }]))
-  const rowCount = Math.max(accountIds.length, relationships.length)
-  return <svg role="img" aria-label="검증된 관계와 불투명 계정 참조 그래프" viewBox={`0 0 680 ${Math.max(100, 60 + rowCount * 28)}`} style={{ width: '100%', maxHeight: 480 }}>
-    {relationships.map((relationship, index) => {
-      const y = 30 + index * 28
-      return <g key={relationship.relationshipId}>
-        {relationship.memberIds.filter((id) => accountPositions.has(id)).map((id) => <line key={`${relationship.relationshipId}-${id}`} x1="190" y1={y} x2={accountPositions.get(id)?.x ?? 0} y2={accountPositions.get(id)?.y ?? 0} stroke="currentColor" opacity="0.35" />)}
-        <rect x="190" y={y - 10} width="180" height="20" rx="5" fill="var(--surface-subtle, #eef2f7)" stroke="currentColor" />
-        <text x="200" y={y + 4} fontSize="10"><title>{relationship.signalType}</title>{signalLabel(relationship.signalType)}</text>
-      </g>
-    })}
-    {accountIds.map((id) => { const position = accountPositions.get(id); if (!position) return null; return <g key={id}><circle cx={position.x} cy={position.y} r="10" fill="var(--accent, #5577aa)" /><text x="62" y={position.y + 3} fontSize="9">{id}</text></g> })}
-    <text x="400" y="24" fontSize="10">페이지 범위 / 최대 20개 계정</text>
-  </svg>
 }
 
 function Failure({ result, retry, fallback }: { result: Exclude<ReturnType<typeof useAdminQuery>['result'], null | { kind: 'success' }>; retry: () => void; fallback: string }) { const message = describeAdminApiFailure(result, fallback); return <ErrorState title={message.title} description={message.description} onRetry={retry} /> }

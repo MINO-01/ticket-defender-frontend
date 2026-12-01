@@ -6,6 +6,24 @@ import type { AdminAuthAdapter } from '../features/admin-auth/authAdapter'
 import { RequireAdminAuth } from '../features/admin-auth/RequireAdminAuth'
 import { MultiEventInvestigationRoute } from '../features/admin-multi-event/MultiEventInvestigationPage'
 
+vi.mock('cytoscape', () => ({ default: () => {
+  const collection = {
+    empty: () => false,
+    unselect: () => collection,
+    addClass: () => collection,
+    removeClass: () => collection,
+    select: () => collection,
+    neighborhood: () => collection,
+  }
+  return {
+    on: () => {}, off: () => {}, destroy: () => {}, destroyed: () => false,
+    elements: () => collection,
+    $id: () => collection,
+    zoom: (value?: number) => value ?? 1,
+    fit: () => {}, resize: () => {},
+  }
+} }))
+
 const eventA = '11111111-1111-4111-8111-111111111111'
 const eventB = '99999999-9999-4999-8999-999999999999'
 const runId = '22222222-2222-4222-8222-222222222222'
