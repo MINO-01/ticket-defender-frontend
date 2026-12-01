@@ -8,6 +8,24 @@ import { MultiEventInvestigationRoute } from '../features/admin-multi-event/Mult
 import { parseSignalKeys, signalLabel } from '../features/admin-multi-event/multiEventSignals'
 import { describeAdminApiFailure } from '../api/adminApiFailure'
 
+vi.mock('cytoscape', () => ({ default: () => {
+  const collection = {
+    empty: () => false,
+    unselect: () => collection,
+    addClass: () => collection,
+    removeClass: () => collection,
+    select: () => collection,
+    neighborhood: () => collection,
+  }
+  return {
+    on: () => {}, off: () => {}, destroy: () => {}, destroyed: () => false,
+    elements: () => collection,
+    $id: () => collection,
+    zoom: (value?: number) => value ?? 1,
+    fit: () => {}, resize: () => {},
+  }
+} }))
+
 const eventA = '11111111-1111-4111-8111-111111111111'
 const runId = '22222222-2222-4222-8222-222222222222'
 const performanceA = '33333333-3333-4333-8333-333333333333'
@@ -17,6 +35,7 @@ const versionB = '66666666-6666-4666-8666-666666666666'
 const candidateId = `multi-${'c'.repeat(64)}`
 const memberA = 'a'.repeat(24)
 const memberB = 'b'.repeat(24)
+const memberC = 'c'.repeat(24)
 const relationshipA = '77777777-7777-4777-8777-777777777777'
 const relationshipB = '88888888-8888-4888-8888-888888888888'
 // 형식 검사 전용 더미 compact JWS이며 실제 인증 제공자나 Backend에서 사용할 수 없다.
@@ -61,10 +80,10 @@ function stubServer(performances: unknown[], runs: unknown[], posts: unknown[] =
       availableSignals: '["ip_window:CORPORATE_EDU","payment_hash","refund_account_hash"]', excludedSignals: '[]',
       unavailableSignals: '["address_hash","device_id_hash","phone_hash"]', normalSharingPossibilities: '["NORMAL_SHARED_POSSIBLE"]',
     }], 0, 20, false))
-    if (url.pathname.endsWith(`/candidates/${candidateId}/members`)) return json(page([{ memberId: memberA }, { memberId: memberB }], 0, 100, false))
+    if (url.pathname.endsWith(`/candidates/${candidateId}/members`)) return json(page([{ memberId: memberA }, { memberId: memberB }, { memberId: memberC }], 0, 100, false))
     if (url.pathname.endsWith(`/candidates/${candidateId}/relationships`)) return json(page([
-      { relationshipId: relationshipA, signalType: 'stable_account_cocluster', accountCount: 3, sourceScopeCount: 2, memberIds: [memberA, memberB], membersTruncated: false, sourceScopes: [scopeA, scopeB] },
-      { relationshipId: relationshipB, signalType: 'refund_account_hash', accountCount: 3, sourceScopeCount: 2, memberIds: [memberA, memberB], membersTruncated: false, sourceScopes: [scopeA, scopeB] },
+      { relationshipId: relationshipA, signalType: 'stable_account_cocluster', accountCount: 2, sourceScopeCount: 2, memberIds: [memberA, memberB], membersTruncated: false, sourceScopes: [scopeA, scopeB] },
+      { relationshipId: relationshipB, signalType: 'refund_account_hash', accountCount: 2, sourceScopeCount: 2, memberIds: [memberB, memberC], membersTruncated: false, sourceScopes: [scopeA, scopeB] },
     ], 0, 20, false))
     return new Response(null, { status: 404 })
   }))
