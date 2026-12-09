@@ -17,6 +17,7 @@ import {
 } from './multiEventInvestigationApi'
 import { parseSignalKeys, signalLabel } from './multiEventSignals'
 import { MultiEventRelationshipGraph } from './MultiEventRelationshipGraph'
+import { Exp4ReviewPanel } from './Exp4ReviewPanel'
 import type { MultiEventCandidate, MultiEventRun, MultiEventRunPage } from './multiEventInvestigationApi'
 
 function randomRequestId() { return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null }
@@ -109,6 +110,7 @@ export function MultiEventInvestigationRoute() {
                 onChange={(values) => setSelectedPerformanceMap((current) => ({ ...current, [eventId]: values }))}
                 onAvailable={(count) => setAvailableCounts((current) => current[eventId] === count ? current : { ...current, [eventId]: count })} />)}
               {selectedEvents.length > 0 && !canSubmit && <p className={styles.warning}>{performanceRequired}</p>}
+              <Button variant="secondary" disabled={selectedEvents.length === 0} onClick={() => { setAnchor(selectedEvents[0] ?? null); setRunPage(0) }}>기존 분석 작업 조회</Button>
               <Button loading={submitting} disabled={!canSubmit} onClick={() => void submit()}>고정 원장으로 다공연 분석 요청</Button>
             </>}
       {notice && <p className={styles.warning} role="status">{notice}</p>}
@@ -141,7 +143,7 @@ function RunList({ eventId, query, page, setPage, onRefresh }: { eventId: string
       { key: 'open', header: '결과', render: (run) => <Button size="small" variant="secondary" onClick={() => setSelected(run)}>열기</Button> },
     ]} />
     <p><Button size="small" variant="secondary" disabled={page===0} onClick={() => setPage(Math.max(0,page-1))}>이전</Button> <Button size="small" variant="secondary" disabled={!query.result.data.hasNext} onClick={() => setPage(page+1)}>다음</Button></p>
-    {selectedRun !== null && <RunDetail eventId={eventId} run={selectedRun} onRefresh={onRefresh} />}
+    {selectedRun !== null && <RunDetail key={selectedRun.id} eventId={eventId} run={selectedRun} onRefresh={onRefresh} />}
   </Card>
 }
 
@@ -169,6 +171,7 @@ function RunDetail({ eventId, run, onRefresh }: { eventId: string; run: MultiEve
       : sources.result.kind !== 'success' ? <Failure result={sources.result} retry={sources.retry} fallback="고정 원장 출처를 불러오지 못했습니다" />
         : sources.result.data.length === 0 ? <EmptyState title="고정 원장 출처가 없습니다" />
           : <p>고정 원장 source: {sources.result.data.length}개 회차 / {sources.result.data.map((source) => `${source.eventReference}/${source.performanceId} batch ${source.sourceBatchId}`).join(', ')}</p>}
+    <Exp4ReviewPanel key={`${eventId}:${run.id}`} eventId={eventId} run={run} onOpenSource={setCandidate} />
     {candidates.result === null ? <LoadingSkeleton label="조사 후보를 불러오는 중" />
       : candidates.result.kind !== 'success' ? <Failure result={candidates.result} retry={candidates.retry} fallback="조사 후보를 불러오지 못했습니다" />
         : <><DataTable caption="다공연 조사 후보" rows={candidates.result.data.items} getRowKey={(item) => item.candidateId} columns={[
@@ -178,8 +181,8 @@ function RunDetail({ eventId, run, onRefresh }: { eventId: string; run: MultiEve
           { key: 'open', header: '근거', render: (item) => <Button size="small" variant="secondary" onClick={() => setCandidate(item)}>열기</Button> },
         ]} />
           <p><Button size="small" variant="secondary" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}>이전</Button> <Button size="small" variant="secondary" disabled={!candidates.result.data.hasNext} onClick={() => setPage((value) => value + 1)}>다음</Button></p>
-          {candidate !== null && <CandidateDetail key={candidate.candidateId} eventId={eventId} runId={run.id} candidate={candidate} />}
         </>}
+    {candidate !== null && <CandidateDetail key={candidate.candidateId} eventId={eventId} runId={run.id} candidate={candidate} />}
   </section>
 }
 
